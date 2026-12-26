@@ -1,0 +1,90 @@
+# ==============================================================================
+# Caddyfile para FrankenPHP - Frontend Dpto. Transversal (UArtes)
+# Probado para: FrankenPHP v1.13+ (PHP 8.5 / Caddy v2.11) en dttcpe-server
+# ==============================================================================
+# Nota: FrankenPHP utiliza Caddy (NO lee archivos .htaccess de Apache).
+#
+# Variables de entorno opcionales (cargadas desde /opt/servidor/frontend/.env
+# mediante EnvironmentFile en frontend-php.service):
+#   SERVER_NAME  -> Dirección/puerto de escucha (default: :8000)
+#   SITE_ROOT    -> Carpeta raíz web del repo   (default: .)
+#                   En servidor: /opt/servidor/frontend/public
+#   BACKEND_URL  -> Host:puerto del backend Bun (default: 127.0.0.1:8100)
+#
+# Validar sintaxis en el servidor antes de recargar:
+#   frankenphp validate --config /opt/servidor/frontend/public/Caddyfile
+#
+# Si expones este servidor directamente a Internet con un dominio propio en
+# puertos 80/443 (sin proxy inverso HTTPS delante), define SERVER_NAME con tu
+# dominio y elimina `auto_https off`.
+# ==============================================================================
+
+{
+	frankenphp
+	auto_https off
+
+	servers {
+		# Confía en cabeceras X-Forwarded-* provenientes del proxy inverso en LAN/Tailscale
+		trusted_proxies static private_ranges
+	}
+}
+
+{$SERVER_NAME::8000} {
+	root * {$SITE_ROOT:.}
+	encode zstd br gzip
+
+	# Cabeceras básicas de seguridad (compatibles con CDNs e iframes embebidos)
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Caché ligera para imágenes estáticas del catálogo y logos
+	@static_assets {
+		path *.png *.jpg *.jpeg *.webp *.avif *.ico *.svg *.gif
+	}
+	header @static_assets Cache-Control "public, max-age=86400"
+
+	# 1. Bloquear acceso web a archivos sensibles, ocultos (.git, .env) y despliegue
+	@blocked {
+		path /.* */.* /.git/*
+		path /Caddyfile /Caddyfile.* /README.md /LICENSE
+		path /deploy/*
+		path *.env *.bak *.log *.service *.service.example
+	}
+	handle @blocked {
+		error 404
+	}
+
+	# 2. Proxy inverso hacia la API del backend en Bun.js (/api/kiosk, /api/actas, etc.)
+	handle /api/* {
+		reverse_proxy {$BACKEND_URL:127.0.0.1:8100}
+	}
+
+	# 3. Rutas inexistentes (incluyendo .php inexistentes) -> 404 (alwaysdata.html)
+	@notFound {
+		not file {path} {path}/index.php
+	}
+	handle @notFound {
+		error 404
+	}
+
+	# 4. Ejecutar PHP y servir archivos estáticos existentes
+	handle {
+		php_server {
+			try_files {path} {path}/index.php
+		}
+	}
+
+	# Página de error 404 personalizada (alwaysdata.html)
+	handle_errors {
+		@404 expression `{err.status_code} == 404`
+		handle @404 {
+			root * {$SITE_ROOT:.}
+			rewrite * /alwaysdata.html
+			file_server
+		}
+	}
+}

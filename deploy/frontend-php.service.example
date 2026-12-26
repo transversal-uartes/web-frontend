@@ -1,0 +1,44 @@
+# ==============================================================================
+# Plantilla de servicio systemd - Frontend Dpto. Transversal (FrankenPHP)
+# Unidad real en dttcpe-server: /etc/systemd/system/frontend-php.service
+# ==============================================================================
+# Estructura recomendada en Ubuntu Server 24.04:
+#   /opt/servidor/frontend/.env                 <- Variables reales (FUERA de public/)
+#   /opt/servidor/frontend/public/              <- Este repositorio Git (web root)
+#   /opt/servidor/frontend/public/Caddyfile     <- Versionado en Git (sin secretos)
+#
+# Instalación / actualización en dttcpe-server:
+#   1. Crea /opt/servidor/frontend/.env a partir de public/.env.example
+#   2. Copia este archivo a /etc/systemd/system/frontend-php.service
+#   3. Ejecuta:
+#        sudo systemctl daemon-reload
+#        sudo systemctl enable --now frontend-php.service
+#        sudo systemctl status frontend-php.service
+# ==============================================================================
+
+[Unit]
+Description=Frontend FrankenPHP Server - Dpto. Transversal UArtes
+After=network-online.target backend-bun.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mediacolab
+Group=mediacolab
+WorkingDirectory=/opt/servidor/frontend
+
+# Carga las variables reales desde .env (ubicado fuera de la raíz pública)
+# para que tanto Caddyfile como PHP (getenv) las lean sin escribir secretos en Caddyfile
+EnvironmentFile=/opt/servidor/frontend/.env
+Environment=SITE_ROOT=/opt/servidor/frontend/public
+Environment=TZ=America/Guayaquil
+
+ExecStart=/usr/local/bin/frankenphp run --config /opt/servidor/frontend/public/Caddyfile
+ExecReload=/usr/local/bin/frankenphp reload --config /opt/servidor/frontend/public/Caddyfile
+
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
