@@ -1,0 +1,28 @@
+# ==============================================================================
+# Dockerfile.vercel - Frontend PHP (FrankenPHP) para Vercel Container Runtime
+# ==============================================================================
+# Vercel detecta automáticamente este archivo en la raíz del proyecto, construye
+# la imagen OCI y la ejecuta como Vercel Function (autoscaling, scale-to-zero).
+#
+# Reutiliza el mismo Caddyfile de producción (página 404 alwaysdata.html,
+# bloqueo de archivos sensibles y proxy /api/* hacia BACKEND_URL), ajustando
+# el puerto dinámicamente al $PORT asignado por Vercel (por defecto 80).
+# ==============================================================================
+
+FROM dunglas/frankenphp:1-php8.5-alpine
+
+WORKDIR /app
+
+# Copia el código y activos estáticos (respetando .dockerignore)
+COPY . /app
+
+# Rutas escribibles para Caddy y zona horaria de Ecuador
+ENV SITE_ROOT="/app" \
+    TZ="America/Guayaquil" \
+    XDG_CONFIG_HOME="/tmp/caddy-config" \
+    XDG_DATA_HOME="/tmp/caddy-data"
+
+EXPOSE 80
+
+# Escucha en el puerto que entregue Vercel ($PORT, por defecto 80)
+CMD ["sh", "-c", "SERVER_NAME=\":${PORT:-80}\" exec frankenphp run --config /app/Caddyfile"]

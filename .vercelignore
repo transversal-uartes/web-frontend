@@ -1,0 +1,9 @@
+# Archivos excluidos del upload a Vercel
+.git
+.env
+.env.*
+deploy
+*.log
+*.bak
+*.service
+*.service.example

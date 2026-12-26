@@ -1,0 +1,21 @@
+# Excluir archivos de Git, secretos y despliegue Ubuntu de la imagen Docker/Vercel
+.git
+.gitignore
+.gitattributes
+.env
+.env.*
+.vercel
+.vercelignore
+deploy
+Dockerfile.vercel
+vercel.json
+README.md
+LICENSE
+*.log
+*.bak
+*.service
+*.service.example
+.vscode
+.idea
+.DS_Store
+Thumbs.db

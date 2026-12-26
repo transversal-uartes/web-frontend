@@ -50,7 +50,7 @@
 	# 1. Bloquear acceso web a archivos sensibles, ocultos (.git, .env) y despliegue
 	@blocked {
 		path /.* */.* /.git/*
-		path /Caddyfile /Caddyfile.* /README.md /LICENSE
+		path /Caddyfile /Caddyfile.* /Dockerfile.vercel /vercel.json /README.md /LICENSE
 		path /deploy/*
 		path *.env *.bak *.log *.service *.service.example
 	}
@@ -59,8 +59,11 @@
 	}
 
 	# 2. Proxy inverso hacia la API del backend en Bun.js (/api/kiosk, /api/actas, etc.)
+	# header_up Host asegura compatibilidad tanto con localhost:8100 como con URLs HTTPS (ej. Vercel)
 	handle /api/* {
-		reverse_proxy {$BACKEND_URL:127.0.0.1:8100}
+		reverse_proxy {$BACKEND_URL:127.0.0.1:8100} {
+			header_up Host {upstream_hostport}
+		}
 	}
 
 	# 3. Rutas inexistentes (incluyendo .php inexistentes) -> 404 (alwaysdata.html)

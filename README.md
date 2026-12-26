@@ -85,3 +85,44 @@ sudo bash deploy/setup.sh
 ## Proxy inverso público
 
 Si publicas este servicio a través de un servidor externo con HTTPS, apunta el proxy inverso hacia `http://<IP_SERVIDOR_UBUNTU>:8000`. El `Caddyfile` ya confía en cabeceras `X-Forwarded-*` provenientes de rangos privados (`trusted_proxies static private_ranges`) y enruta internamente `/api/*` hacia el backend Bun.js en `127.0.0.1:8100`.
+
+---
+
+## Despliegue alternativo en Vercel (Opcional)
+
+Este repositorio incluye [`Dockerfile.vercel`](Dockerfile.vercel), [`.dockerignore`](.dockerignore) y [`vercel.json`](vercel.json) para desplegar **FrankenPHP (PHP 8.5 + Caddy)** directamente en **Vercel Functions (Container Runtime / Vercel Container Registry)**.
+
+### Pasos para desplegar en Vercel
+
+1. **Despliega primero el repositorio `web-backend` en Vercel** y anota su URL pública (ej. `https://transversal-backend.vercel.app`).
+2. **Importa este repositorio en Vercel:**
+   - Dashboard de [Vercel](https://vercel.com) → **Add New → Project** → importa `transversal-uartes/web-frontend` (Vercel detectará automáticamente `Dockerfile.vercel` en la raíz), o desde CLI:
+     ```bash
+     npm i -g vercel
+     vercel link
+     ```
+3. **Configura las Variables de Entorno** (*Project Settings → Environment Variables*):
+   - **Conexión al backend:**
+     - `BACKEND_URL` = `https://tu-backend.vercel.app` *(el `Caddyfile` reenvía `/api/*` hacia esa URL automáticamente)*
+   - **Variables de los módulos PHP** (mismas que en `.env.example`):
+     - `ADMIN_SECRET`
+     - `PRONOMBRE_TECNICO`, `NOMBRE_TECNICO`, `CORREO_TECNICO`, `CORREOS_CC`
+     - `AUTOR_SISTEMA`, `GITHUB_URL`
+     - `INVENTARIO_CSV_URL` *(y `CSV_URL` con la misma URL mientras `catalogo/index.php` use `CSV_URL`)*
+     - `GOOGLE_API_KEY` *(restringida por HTTP Referrer para tu dominio de Vercel en Google Cloud Console)*
+   - *(No definas `SERVER_NAME` ni `SITE_ROOT` en Vercel: `Dockerfile.vercel` los asigna automáticamente al `$PORT` del contenedor y `/app`).*
+4. **Desplegar:**
+   - Con Git conectado se despliega automáticamente en cada `git push` a `main`, o manualmente con:
+     ```bash
+     vercel --prod
+     ```
+5. **Pruebas locales con Vercel CLI (requiere Docker corriendo):**
+   ```bash
+   vercel dev
+   ```
+
+### Notas importantes sobre Vercel Container Runtime
+- **Plan Hobby ($0/mes):** incluye 10 GB/mes de almacenamiento en Vercel Container Registry (esta imagen FrankenPHP + fotos pesa ~200–350 MB).
+- **Scale-to-zero:** tras 5 minutos sin tráfico en producción (30 s en preview) el contenedor se apaga, por lo que la primera carga tras inactividad tendrá un breve *cold start*.
+- **Límite de respuesta HTTP:** 4.5 MB por archivo/respuesta en Vercel Functions (verifica que las fotos en `catalogo/img/` se mantengan por debajo de ese límite).
+- **Persistencia:** el contenedor es *stateless* (solo lectura para los activos empaquetados); toda la persistencia de datos sigue viviendo en Google Sheets.
