@@ -56,6 +56,16 @@ frankenphp run --config ./Caddyfile
 
 ## Despliegue en Ubuntu Server con `systemd` (`frontend-php.service`)
 
+### Opción rápida (script interactivo recomendado)
+
+Ejecuta el asistente de terminal incluido, que instala FrankenPHP si falta, migra automáticamente las variables de un `Caddyfile` anterior hacia `/opt/servidor/frontend/.env`, valida `Caddyfile`, crea/reinicia `frontend-php.service` y verifica HTTP 200/404:
+
+```bash
+sudo bash deploy/setup.sh
+```
+
+### Opción manual
+
 1. Copia la plantilla [`deploy/frontend-php.service.example`](deploy/frontend-php.service.example):
    ```bash
    sudo cp /opt/servidor/frontend/public/deploy/frontend-php.service.example /etc/systemd/system/frontend-php.service
